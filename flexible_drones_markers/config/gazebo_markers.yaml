@@ -1,0 +1,30 @@
+# Marker side length is the encoded black square,
+# excluding the white backing.
+# Pose order is [x, y, z, roll, pitch, yaw], in metres and radians.
+defaults:
+  type: aruco
+  dictionary: DICT_4X4_50
+  size: 0.186
+  pixels: 512
+  border_bits: 1
+  backing_size: 0.24
+  backing_thickness: 0.005
+
+markers:
+  - name: marker_start
+    id: 0
+    pose: [-1.0, 0.5, 0.005, 0.0, 0.0, 0.0]
+
+  - name: marker_goal
+    id: 1
+    pose: [1.5, -0.5, 0.005, 0.0, 0.0, 0.0]
+
+  # OpenCV renders DICT_APRILTAG_36h11. The dt-apriltags detector reads it with
+  # detector_type:=apriltag and family:=tag36h11. Set tag_size:=0.186 to match
+  # the scene size inherited from defaults. See gazebo_apriltags.yaml for a
+  # standalone AprilTag scene.
+  # - name: april_landing
+  #   type: apriltag
+  #   dictionary: DICT_APRILTAG_36h11
+  #   id: 7
+  #   pose: [0.0, 0.0, 0.01, 0.0, 0.0, 0.0]

@@ -1,0 +1,30 @@
+# flexible_drones_camera — default configuration
+#
+# Pass this file to a node via --ros-args --params-file camera.yaml, or
+# reference it from a launch file with parameters=[...].
+
+pi_camera_node:
+  ros__parameters:
+    image_topic: camera/image_raw
+    camera_info_topic: camera/camera_info
+    frame_id: camera_optical_frame
+    publish_static_tf: true
+    drone_frame_id: ""            # namespace, or base_link when unnamespaced
+    camera_link_frame: camera_link
+    camera_x: 0.0
+    camera_y: 0.0
+    camera_z: -0.1
+    camera_roll: 0.0
+    camera_pitch: 1.5707963267948966
+    camera_yaw: 0.0
+    image_width: 640
+    image_height: 480
+    fps: 30.0
+    gate_topic: camera/sensor_gate
+    gate_initially_open: true
+    camera_index: 0
+    encoding: bgr8
+    publish_compressed: true
+    compressed_format: jpg
+    jpeg_quality: 80
+    image_reliability: best_effort

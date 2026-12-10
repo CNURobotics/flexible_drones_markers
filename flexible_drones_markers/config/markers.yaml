@@ -1,0 +1,22 @@
+# flexible_drones_markers — default configuration
+#
+# Pass this file to a node via --ros-args --params-file markers.yaml, or
+# reference it from a launch file with parameters=[...].
+
+marker_detector_node:
+  ros__parameters:
+    image_topic: camera/image_raw
+    camera_info_topic: ""       # derive as a sibling of image_topic
+    id_topic: marker/id
+    pose_topic: marker/pose
+    target_frame: map
+    tf_timeout: 0.1
+    detector_type: aruco
+    calibration_source: auto    # params when camera_matrix is set; otherwise CameraInfo
+    publish_unknown_id: true
+    publish_compressed: true
+    # ArUco-specific parameters
+    dictionary: DICT_4X4_50
+    marker_length: 0.186           # metres
+    camera_matrix: []             # 9 floats; empty → estimate from image size
+    dist_coeffs: [0.0, 0.0, 0.0, 0.0, 0.0]

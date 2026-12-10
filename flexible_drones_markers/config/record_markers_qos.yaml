@@ -1,0 +1,6 @@
+# Receive already-published static transforms from every latched TF publisher.
+# Other topics use rosbag2 automatic QoS matching, including best-effort images.
+/tf_static:
+  reliability: reliable
+  durability: transient_local
+  history: keep_all

@@ -1,0 +1,10 @@
+# OpenCV's DICT_APRILTAG_36h11 renders tags for the dt-apriltags family tag36h11.
+# Set the detector's tag_size to the encoded square size, excluding the backing.
+markers:
+  - name: april_landing
+    type: apriltag
+    dictionary: DICT_APRILTAG_36h11
+    id: 7
+    size: 0.186
+    backing_size: 0.24
+    pose: [0.0, 0.0, 0.01, 0.0, 0.0, 0.0]

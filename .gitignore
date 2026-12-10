@@ -1,0 +1,9 @@
+.DS_Store
+*.pyc
+*.o
+*~
+.vscode
+cache
+param_dumps
+tools/param_dumps
+.codex
