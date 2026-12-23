@@ -20,12 +20,10 @@ from __future__ import annotations
 from typing import Optional
 
 import cv2
-import numpy as np
 from dt_apriltags import Detector as _AprilTagDetector
-
-
 from flexible_drones_camera.image_conversion import image_to_bgr8
 from geometry_msgs.msg import PoseStamped
+import numpy as np
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 
 from .marker_detector_base import MarkerDetectorBase
@@ -96,7 +94,11 @@ class AprilTagDetector(MarkerDetectorBase):
         calibration = self._camera_info_calibration(camera_info)
         if calibration is None:
             return
-        self._camera_matrix, self._dist_coeffs = calibration
+        matrix, distortion = calibration
+        if (np.array_equal(matrix, self._camera_matrix)
+                and np.array_equal(distortion, self._dist_coeffs)):
+            return
+        self._camera_matrix, self._dist_coeffs = matrix, distortion
         self._undistort_maps = None
         self._undistort_shape = None
 
@@ -123,7 +125,7 @@ class AprilTagDetector(MarkerDetectorBase):
             cv2.INTER_LINEAR,
         )
 
-    def detect(self, image_msg: Image | CompressedImage) -> list[tuple[str, PoseStamped]]:
+    def detect(self, image_msg: Image | CompressedImage) -> list[tuple[str, PoseStamped | None]]:
         """
         Detect all AprilTags in the image.
 
@@ -140,6 +142,9 @@ class AprilTagDetector(MarkerDetectorBase):
             return []
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        if self._pose_blocked:
+            detections = self._detector.detect(gray, estimate_tag_pose=False)
+            return [(str(det.tag_id), None) for det in detections]
         h, w = gray.shape
 
         if self._camera_matrix is None:
@@ -160,7 +165,7 @@ class AprilTagDetector(MarkerDetectorBase):
             tag_size=self._tag_size,
         )
 
-        results: list[tuple[str, PoseStamped]] = []
+        results: list[tuple[str, PoseStamped | None]] = []
         for det in detections:
             pose = PoseStamped()
             pose.header.stamp = image_msg.header.stamp

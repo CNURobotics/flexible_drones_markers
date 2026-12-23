@@ -19,10 +19,9 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-import numpy as np
-
 from geometry_msgs.msg import PoseStamped
 from image_geometry import PinholeCameraModel
+import numpy as np
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 
 
@@ -54,6 +53,7 @@ class MarkerDetectorBase(ABC):
         self._calibration_source = 'auto'
         self._accept_camera_info = True
         self._camera_info_applied = False
+        self._pose_blocked = False
 
     def setup(self, logger, params: dict) -> None:
         """
@@ -85,7 +85,7 @@ class MarkerDetectorBase(ABC):
         return self._params
 
     @abstractmethod
-    def detect(self, image_msg: Image | CompressedImage) -> list[tuple[str, PoseStamped]]:
+    def detect(self, image_msg: Image | CompressedImage) -> list[tuple[str, PoseStamped | None]]:
         """
         Detect all markers in the given image.
 
@@ -98,7 +98,8 @@ class MarkerDetectorBase(ABC):
                     string (e.g. ``'42'`` for ArUco ID 42).
                   - ``pose_in_camera`` is a ``geometry_msgs/PoseStamped``
                     with ``header.frame_id`` set to the camera optical frame
-                    and ``header.stamp`` matching the image stamp.
+                    and ``header.stamp`` matching the image stamp, or ``None`` when
+                    only the ID is available.
         """
         raise NotImplementedError
 
@@ -147,11 +148,26 @@ class MarkerDetectorBase(ABC):
         """Return validated CameraInfo arrays when that source is enabled."""
         if not self._accept_camera_info:
             return None
+        model_name = camera_info.distortion_model
+        count = len(camera_info.d)
+        if not ((model_name == 'plumb_bob' and count in (0, 4, 5))
+                or (model_name == 'rational_polynomial' and count in (8, 12, 14))
+                or (not model_name and count == 0)):
+            # Do not fall back to stale intrinsics or a rough pinhole estimate.
+            self._pose_blocked = True
+            if self._logger:
+                self._logger.warning(
+                    f'Unsupported distortion model {model_name!r} with {count} coefficients. '
+                    'Publishing IDs only. Use rectified images and matching CameraInfo.',
+                    throttle_duration_sec=5.0,
+                )
+            return None
         if camera_info.k[0] == 0.0 and camera_info.width and camera_info.height:
             matrix, distortion = self._resolve_parameter_calibration(self.params)
             if matrix is None:
                 matrix = self._estimate_camera_matrix(camera_info.height, camera_info.width)
                 distortion = np.zeros((5, 1), dtype=np.float64)
+            self._pose_blocked = False
             return matrix, distortion
         try:
             model = PinholeCameraModel()
@@ -167,8 +183,10 @@ class MarkerDetectorBase(ABC):
         except (TypeError, ValueError):
             matrix = distortion = None
         if matrix is None or distortion is None:
+            self._pose_blocked = True
             self._warn_invalid_calibration('CameraInfo')
             return None
+        self._pose_blocked = False
         self._log_camera_info_applied()
         return matrix, distortion
 

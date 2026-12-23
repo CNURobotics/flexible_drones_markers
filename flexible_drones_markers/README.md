@@ -10,6 +10,23 @@ to install dependencies and build both packages. The marker build includes
 the camera package used by the combined bringup and both detectors for image conversion.
 [Camera package guide](../flexible_drones_camera/README.md) · [Example detector parameters](config/markers.yaml)
 
+## Standalone camera quick start
+
+With the workspace sourced and a camera connected, run the camera and ArUco
+detector together. Use the camera optical frame to get camera-relative poses
+without an external transform to `map`.
+
+```bash
+ros2 launch flexible_drones_markers bringup_markers.launch.py \
+  target_frame:=camera_optical_frame marker_length:=0.186
+```
+
+Show a `DICT_4X4_50` marker and substitute its measured black square side
+length in metres. In another sourced terminal, run
+`ros2 topic echo /camera/marker/pose` or `ros2 topic echo /camera/marker/id`.
+Calibrate the camera for accurate range. To use the default `map` target,
+provide a TF chain from the camera optical frame to `map` at the image timestamp.
+
 ## Nodes
 
 ### `marker_detector_node`
@@ -23,6 +40,13 @@ publishes the detected marker ID and its pose in the requested TF frame.
 | `camera/camera_info` | `sensor_msgs/CameraInfo` | subscribe |
 | `marker/id` | `std_msgs/String` | publish |
 | `marker/pose` | `geometry_msgs/PoseStamped` | publish |
+
+The ID and pose topics are separate. IDs have no timestamp and poses carry
+no marker ID. An ID can arrive without a pose when TF lookup fails or the
+detector rejects calibration. With multiple markers, pairing messages by
+arrival order can associate a pose with the wrong ID. For a specific marker,
+look up its TF frame (for example, `marker_7`) at the image timestamp with
+`broadcast_tf` enabled. The `unknown` ID has no pose.
 
 Both built-in detectors accept raw `bgr8`, `rgb8` and `mono8` images or
 compressed JPEG and PNG images. Convert other raw encodings upstream.
@@ -78,6 +102,10 @@ stream directly. ArUco uses the original distortion coefficients when estimating
 pose. AprilTag uses them to undistort the image before detection. For an
 `equidistant` fisheye camera, use the rectified pair. The republisher applies the
 fisheye model and publishes the new intrinsics with zero distortion.
+When using `CameraInfo`, both detectors publish IDs only for unsupported
+distortion models or coefficient counts until compatible calibration arrives.
+Use `plumb_bob` or `rational_polynomial` for pinhole calibration. An empty
+model is accepted only with an empty coefficient list.
 [Enable camera rectification](../flexible_drones_camera/README.md#optional-rectification)
 
 Run the detector on the rectified stream after starting the republisher.

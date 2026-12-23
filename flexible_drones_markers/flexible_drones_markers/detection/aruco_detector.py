@@ -13,18 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""ArUco marker detector — stub implementation using OpenCV."""
+"""Detect ArUco markers and estimate their poses with OpenCV."""
 
 from __future__ import annotations
 
 from typing import Optional
 
 import cv2
-import numpy as np
-
-
 from flexible_drones_camera.image_conversion import image_to_bgr8
 from geometry_msgs.msg import PoseStamped
+import numpy as np
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 
 from .marker_detector_base import MarkerDetectorBase
@@ -145,7 +143,7 @@ class ArucoDetector(MarkerDetectorBase):
             return
         self._camera_matrix, self._dist_coeffs = calibration
 
-    def detect(self, image_msg: Image | CompressedImage) -> list[tuple[str, PoseStamped]]:
+    def detect(self, image_msg: Image | CompressedImage) -> list[tuple[str, PoseStamped | None]]:
         """
         Detect all ArUco markers in the image.
 
@@ -175,6 +173,8 @@ class ArucoDetector(MarkerDetectorBase):
 
         # OpenCV returns either a column vector or a flat array.
         ids = np.asarray(ids).reshape(-1)
+        if self._pose_blocked:
+            return [(str(int(marker_id)), None) for marker_id in ids]
         h, w = gray.shape
         if self._camera_matrix is None:
             self._camera_matrix = self._estimate_camera_matrix(h, w)
@@ -188,7 +188,7 @@ class ArucoDetector(MarkerDetectorBase):
             dtype=np.float64,
         )
 
-        results: list[tuple[str, PoseStamped]] = []
+        results: list[tuple[str, PoseStamped | None]] = []
         for i, marker_corners in enumerate(corners):
             img_pts = marker_corners.reshape(4, 2).astype(np.float64)
             success, rvec, tvec = cv2.solvePnP(

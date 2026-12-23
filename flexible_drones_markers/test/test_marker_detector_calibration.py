@@ -17,20 +17,20 @@
 
 from unittest.mock import Mock, patch
 
+from flexible_drones_markers.detection.aruco_detector import ArucoDetector
+from flexible_drones_markers.detection.marker_detector_node import (
+    _resolve_camera_info_topic,
+    MarkerDetectorNode,
+)
 import numpy as np
 import pytest
 from rclpy.context import Context
 from rclpy.parameter import Parameter
 from sensor_msgs.msg import CameraInfo, Image
 
-from flexible_drones_markers.detection.aruco_detector import ArucoDetector
-from flexible_drones_markers.detection.marker_detector_node import (
-    MarkerDetectorNode,
-    _resolve_camera_info_topic,
-)
-
 
 class _Logger:
+
     def __init__(self):
         self.messages = []
 
@@ -42,7 +42,7 @@ class _Logger:
 
 
 def _camera_info():
-    info = CameraInfo()
+    info = CameraInfo(distortion_model='plumb_bob')
     info.k = [381.36, 0.0, 320.0, 0.0, 381.36, 240.0, 0.0, 0.0, 1.0]
     info.d = [0.1, -0.2, 0.01, 0.02, 0.0]
     return info
@@ -184,8 +184,7 @@ def test_apriltag_caches_undistortion_maps(monkeypatch):
     from flexible_drones_markers.detection.apriltag_detector import AprilTagDetector
 
     detector = AprilTagDetector()
-    detector._camera_matrix = np.eye(3)
-    detector._dist_coeffs = np.ones((5, 1))
+    detector.update_camera_info(_camera_info())
     calls = []
 
     def init_maps(*args):
@@ -198,9 +197,22 @@ def test_apriltag_caches_undistortion_maps(monkeypatch):
     image = np.zeros((24, 32), np.uint8)
 
     detector._undistort_image(image)
+    info = _camera_info()
+    info.header.stamp.sec = 1
+    detector.update_camera_info(info)
     detector._undistort_image(image)
-
     assert len(calls) == 1
+
+    info.k[0] += 1.0
+    detector.update_camera_info(info)
+    detector._undistort_image(image)
+    assert len(calls) == 2
+    info.d[0] += 0.1
+    detector.update_camera_info(info)
+    detector._undistort_image(image)
+    assert len(calls) == 3
+    detector._undistort_image(image[:12])
+    assert len(calls) == 4
 
 
 def test_apriltag_uses_camera_info_calibration():
@@ -248,3 +260,36 @@ def test_detector_recovers_after_conversion_error(backend):
     detect.assert_not_called()
     assert detector.detect(image) == []
     detect.assert_called_once()
+
+
+@pytest.mark.parametrize('backend', ['aruco', 'apriltag'])
+def test_unsupported_camera_model_preserves_ids_and_recovers(backend):
+    if backend == 'apriltag':
+        pytest.importorskip('dt_apriltags')
+        from flexible_drones_markers.detection.apriltag_detector import AprilTagDetector
+
+        detector = AprilTagDetector()
+        tag = Mock(tag_id=7, pose_t=np.ones((3, 1)), pose_R=np.eye(3))
+        detector._detector = Mock()
+        detector._detector.detect.return_value = [tag]
+    else:
+        detector = ArucoDetector()
+        detector._detector = Mock()
+        square = np.array([[4, 4], [12, 4], [12, 12], [4, 12]], dtype=np.float32)
+        detector._detector.detectMarkers.return_value = ([square], np.array([7]), [])
+    detector._logger = _Logger()
+    image = Image(height=24, width=32, encoding='mono8', step=32, data=bytes(24 * 32))
+    detector.update_camera_info(_camera_info())
+    info = _camera_info()
+    info.distortion_model = 'equidistant'
+    info.d = [0.1, 0.2, 0.3, 0.4]
+    detector.update_camera_info(info)
+    assert 'equidistant' in detector._logger.messages[-1]
+    with patch('cv2.solvePnP') as solve, patch('cv2.initUndistortRectifyMap') as maps:
+        assert detector.detect(image) == [('7', None)]
+        solve.assert_not_called()
+        maps.assert_not_called()
+    if backend == 'apriltag':
+        assert detector._detector.detect.call_args.kwargs['estimate_tag_pose'] is False
+    detector.update_camera_info(_camera_info())
+    assert detector.detect(image)[0][1] is not None
