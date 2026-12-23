@@ -8,7 +8,7 @@
 
   <maintainer email="robotics@cnu.edu">David Conner</maintainer>
 
-  <license>Apache-2.0</license>
+  <license file="LICENSE">Apache-2.0</license>
 
   <url type="website">https://github.com/CNURobotics/flexible_drones_markers</url>
   <url type="bugtracker">https://github.com/CNURobotics/flexible_drones_markers/issues</url>
