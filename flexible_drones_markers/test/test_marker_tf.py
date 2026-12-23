@@ -18,10 +18,9 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from flexible_drones_markers.detection.marker_detector_node import MarkerDetectorNode
 from geometry_msgs.msg import PoseStamped
 import pytest
-
-from flexible_drones_markers.detection.marker_detector_node import MarkerDetectorNode
 
 
 def _pose(frame, x, z):

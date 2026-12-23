@@ -19,17 +19,16 @@ from pathlib import Path
 import tempfile
 
 from ament_index_python.packages import get_package_share_directory
-from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction, RegisterEventHandler
-from launch.event_handlers import OnProcessExit
-from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
-
 from flexible_drones_markers.simulation.marker_models import (
     load_marker_scene,
     render_marker_image,
     write_marker_sdf,
 )
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction, RegisterEventHandler
+from launch.event_handlers import OnProcessExit
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 
 
 def _spawn_markers(context):

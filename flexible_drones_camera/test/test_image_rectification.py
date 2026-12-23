@@ -19,16 +19,15 @@ from unittest.mock import Mock, patch
 
 from builtin_interfaces.msg import Time
 import cv2
+from flexible_drones_camera.compressed_image_republisher_node import CompressedImageRepublisherNode
+from flexible_drones_camera.image_conversion import image_to_bgr8
+from flexible_drones_camera.monocular_rectifier import MonocularRectifier
 import numpy as np
 import pytest
 from rclpy.context import Context
 from rclpy.parameter import Parameter
 from sensor_msgs.msg import CameraInfo, CompressedImage
 from std_msgs.msg import Header
-
-from flexible_drones_camera.compressed_image_republisher_node import CompressedImageRepublisherNode
-from flexible_drones_camera.image_conversion import image_to_bgr8
-from flexible_drones_camera.monocular_rectifier import MonocularRectifier
 
 
 def _calibration(stamp=1, frame_id='optical_frame'):

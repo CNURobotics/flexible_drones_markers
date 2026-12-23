@@ -20,15 +20,14 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import cv2
+from flexible_drones_camera.image_conversion import (
+    bgr8_to_image, image_to_bgr8, require_bgr8,
+)
+from flexible_drones_camera.pi_camera_node import PiCameraNode
 import numpy as np
 import pytest
 from sensor_msgs.msg import CompressedImage, Image
 from std_msgs.msg import Header
-
-from flexible_drones_camera.pi_camera_node import PiCameraNode
-from flexible_drones_camera.image_conversion import (
-    bgr8_to_image, image_to_bgr8, require_bgr8,
-)
 
 
 def test_raw_round_trip():

@@ -20,10 +20,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from builtin_interfaces.msg import Time
+from flexible_drones_camera.pi_camera_node import PiCameraNode
 import numpy as np
 import pytest
-
-from flexible_drones_camera.pi_camera_node import PiCameraNode
 
 
 def rotation_matrix(transform):
