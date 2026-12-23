@@ -75,27 +75,24 @@ camera_info_url : str
 from __future__ import annotations
 
 import math
+from pathlib import Path
 import threading
 import time
-from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from builtin_interfaces.msg import Time
 import cv2
 from flexible_drones_camera.image_conversion import bgr8_to_image, require_bgr8
+from geometry_msgs.msg import TransformStamped
 import numpy as np
-import yaml
-
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
-
-
-from builtin_interfaces.msg import Time
-from geometry_msgs.msg import TransformStamped
-from tf2_ros import StaticTransformBroadcaster
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 from sensor_msgs.srv import SetCameraInfo
 from std_msgs.msg import Bool
+from tf2_ros import StaticTransformBroadcaster
+import yaml
 
 try:
     from picamera2 import Picamera2
@@ -112,6 +109,14 @@ def _resolve_image_topic(base_topic: str, publish_compressed: bool) -> str:
     if publish_compressed:
         return f'{topic}/compressed'
     return topic
+
+
+def _compressed_format(value: str) -> str:
+    """Normalize supported codecs before starting the camera worker."""
+    codec = value.lower().removeprefix('.')
+    if codec not in ('jpg', 'jpeg', 'png'):
+        raise ValueError(f'Unsupported compressed_format {value!r}. Use jpg, jpeg or png.')
+    return 'jpg' if codec == 'jpeg' else codec
 
 
 def _parse_reliability(value: str) -> QoSReliabilityPolicy:
@@ -174,7 +179,7 @@ class PiCameraNode(Node):
         self._encoding = self.get_parameter('encoding').value
         require_bgr8(self._encoding)
         self._publish_compressed = bool(self.get_parameter('publish_compressed').value)
-        self._compressed_format = self.get_parameter('compressed_format').value
+        self._compressed_format = _compressed_format(self.get_parameter('compressed_format').value)
         self._jpeg_quality = int(self.get_parameter('jpeg_quality').value)
         image_reliability = self.get_parameter('image_reliability').value
         configured_camera_name = str(self.get_parameter('camera_name').value).strip('/')
@@ -457,21 +462,23 @@ class PiCameraNode(Node):
             # Picamera2's RGB888 format is stored in BGR byte order.
             frame = self._camera.capture_array()
             if frame is None:
-                self.get_logger().warning('PiCameraNode: failed to capture frame from picamera2.')
+                self.get_logger().warning(
+                    'PiCameraNode: failed to capture frame from picamera2.', throttle_duration_sec=5.0
+                )
                 return None
             return frame, self.get_clock().now().to_msg()
 
         ret, frame = self._camera.read()
         if not ret:
-            self.get_logger().warning('PiCameraNode: failed to read frame from OpenCV capture.')
+            self.get_logger().warning(
+                'PiCameraNode: failed to read frame from OpenCV capture.', throttle_duration_sec=5.0
+            )
             return None
         return frame, self.get_clock().now().to_msg()
 
     def _encode_compressed_image(self, frame: np.ndarray) -> CompressedImage | None:
         """Encode a frame as a CompressedImage using the configured format."""
-        format_name = str(self._compressed_format).lower().lstrip('.')
-        if format_name == 'jpeg':
-            format_name = 'jpg'
+        format_name = self._compressed_format
 
         ext = f'.{format_name}'
         encode_params = []
@@ -482,7 +489,7 @@ class PiCameraNode(Node):
         success, encoded = cv2.imencode(ext, frame, encode_params)
         if not success:
             self.get_logger().warning(
-                f'PiCameraNode: failed to encode compressed image as {format_name}.'
+                f'PiCameraNode: failed to encode compressed image as {format_name}.', throttle_duration_sec=5.0
             )
             return None
 
@@ -530,9 +537,15 @@ class PiCameraNode(Node):
             loop_start = time.monotonic()
 
             if self._is_gate_open():
-                data_frame = self._capture_frame()
-                if data_frame is not None:
-                    self._publish_frame(*data_frame)
+                try:
+                    data_frame = self._capture_frame()
+                    if data_frame is not None:
+                        self._publish_frame(*data_frame)
+                except (cv2.error, OSError, RuntimeError, TypeError, ValueError) as exc:
+                    self.get_logger().error(
+                        f'Camera frame failed, retrying next frame: {exc}',
+                        throttle_duration_sec=5.0,
+                    )
 
             elapsed = time.monotonic() - loop_start
             remaining = self._publish_period - elapsed

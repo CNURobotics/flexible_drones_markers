@@ -19,12 +19,12 @@ from threading import Lock
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from builtin_interfaces.msg import Time
+import cv2
+from flexible_drones_camera.pi_camera_node import _compressed_format, PiCameraNode
 import numpy as np
 import pytest
-from builtin_interfaces.msg import Time
 from sensor_msgs.msg import CameraInfo
-
-from flexible_drones_camera.pi_camera_node import PiCameraNode
 
 
 @pytest.mark.parametrize('camera_index', [0, 1])
@@ -60,6 +60,7 @@ def test_picamera_rgb888_preserves_bgr_pixels():
     timestamp = Time(sec=1)
 
     class FakePicamera:
+
         def capture_array(self):
             return pixels
 
@@ -104,3 +105,31 @@ def test_camera_info_matches_actual_frame_resolution():
 
     assert PiCameraNode._publish_frame(node, np.zeros((960, 1280, 3), np.uint8), Time(sec=2))
     assert node._info_pub.publish.call_args.args[0] is saved
+
+
+def test_compressed_format_validation():
+    assert _compressed_format('jpg') == 'jpg'
+    assert _compressed_format('.JPEG') == 'jpg'
+    assert _compressed_format('PNG') == 'png'
+    with pytest.raises(ValueError, match='compressed_format'):
+        _compressed_format('jgp')
+
+
+@pytest.mark.parametrize('failure', ['capture', 'encode', 'convert'])
+def test_camera_worker_retries_after_frame_error(failure):
+    node = Mock(_publish_period=1.0)
+    node._stop_event.is_set.side_effect = [False, False, True]
+    pixels = np.zeros((8, 8, 3), np.uint8)
+    good = (pixels, Time(sec=2))
+    if failure == 'capture':
+        node._capture_frame.side_effect = [RuntimeError('capture failed'), good]
+    else:
+        node._capture_frame.side_effect = [(pixels, Time(sec=1)), good]
+        error = cv2.error('encoding failed') if failure == 'encode' else ValueError('bad frame')
+        node._publish_frame.side_effect = [error, True]
+
+    PiCameraNode._run_loop(node)
+
+    node.get_logger.return_value.error.assert_called_once()
+    node._publish_frame.assert_called_with(*good)
+    assert node._stop_event.wait.call_count == 2

@@ -14,7 +14,9 @@ camera node also supports OpenCV-compatible capture devices.
 The camera and republisher use NumPy and OpenCV directly. Both publish raw
 images as `bgr8` and reject other output encodings at startup. The republisher
 decodes JPEG and PNG to BGR before optional rectification. Compressed depth
-images are unsupported.
+images are unsupported. The camera accepts `jpg`, `jpeg` and `png` for
+`compressed_format` and rejects other values at startup. If capture or
+encoding fails, the camera logs the error and retries on the next frame.
 
 These paths no longer load `cv_bridge`. Use compatible builds of NumPy and
 OpenCV in the Python environment running the nodes. The conversion tests
