@@ -23,7 +23,7 @@ package_name = 'flexible_drones_markers'
 setup(
     extras_require={'test': ['pytest']},
     name=package_name,
-    version='0.0.2',
+    version='0.0.3',
     packages=find_packages(exclude=['test']),
     data_files=[
         ('share/ament_index/resource_index/packages', [f'resource/{package_name}']),

@@ -3,7 +3,7 @@
             schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>flexible_drones_markers</name>
-  <version>0.0.2</version>
+  <version>0.0.3</version>
   <description>Marker detection, simulation, and recording for Flexible Drones.</description>
 
   <maintainer email="robotics@cnu.edu">David Conner</maintainer>

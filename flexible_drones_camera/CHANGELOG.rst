@@ -2,6 +2,12 @@
 Changelog for package flexible_drones_camera
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.0.3 (2026-12-23)
+------------------
+* Validate JPEG and PNG settings at startup. Retry after capture, conversion
+  or encoding failures and limit repeated error messages.
+* Install the Apache 2.0 license and changelog in the package share directory.
+
 0.0.2 (2026-12-23)
 ------------------
 * Replace ``cv_bridge`` with shared NumPy and OpenCV image conversions.
