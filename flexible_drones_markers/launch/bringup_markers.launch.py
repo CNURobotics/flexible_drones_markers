@@ -53,7 +53,7 @@ def generate_launch_description():
                 'detector_type',
                 default_value='aruco',
                 description=(
-                    'Detector backend: "aruco" or a fully-qualified class path '
+                    'Detector backend: "aruco", "apriltag" or a fully-qualified class path '
                     'e.g. my_pkg.my_module.MyDetector.'
                 ),
             ),
@@ -63,6 +63,16 @@ def generate_launch_description():
                 description=(
                     'Calibration source: auto, camera_info, or parameters.'
                 ),
+            ),
+            DeclareLaunchArgument(
+                'family',
+                default_value='tag36h11',
+                description='AprilTag family recognized by dt-apriltags.',
+            ),
+            DeclareLaunchArgument(
+                'tag_size',
+                default_value='0.25',
+                description='AprilTag encoded side length in metres, excluding white backing.',
             ),
             DeclareLaunchArgument(
                 'marker_length',
@@ -103,6 +113,8 @@ def generate_launch_description():
                         'tf_timeout': LaunchConfiguration('tf_timeout'),
                         'detector_type': LaunchConfiguration('detector_type'),
                         'calibration_source': LaunchConfiguration('calibration_source'),
+                        'family': LaunchConfiguration('family'),
+                        'tag_size': LaunchConfiguration('tag_size'),
                         'marker_length': LaunchConfiguration('marker_length'),
                         'dictionary': LaunchConfiguration('dictionary'),
                         'publish_unknown_id': LaunchConfiguration('publish_unknown_id'),

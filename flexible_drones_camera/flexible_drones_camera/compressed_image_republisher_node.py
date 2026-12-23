@@ -23,7 +23,7 @@ import math
 import threading
 
 import cv2
-from cv_bridge import CvBridge, CvBridgeError
+from flexible_drones_camera.image_conversion import bgr8_to_image, image_to_bgr8, require_bgr8
 
 import rclpy
 from rclpy.node import Node
@@ -80,6 +80,7 @@ class CompressedImageRepublisherNode(Node):
         compressed_topic = self.get_parameter('compressed_topic').value
         raw_topic = self.get_parameter('raw_topic').value
         self._encoding = self.get_parameter('encoding').value
+        require_bgr8(self._encoding)
         input_reliability = self.get_parameter('input_reliability').value
         output_reliability = self.get_parameter('output_reliability').value
         qos_depth = int(self.get_parameter('qos_depth').value)
@@ -97,7 +98,6 @@ class CompressedImageRepublisherNode(Node):
             durability=QoSDurabilityPolicy.VOLATILE,
         )
 
-        self._bridge = CvBridge()
         self._latest_msg = None
         self._latest_msg_lock = threading.Lock()
         self._msg_available = threading.Event()
@@ -211,8 +211,8 @@ class CompressedImageRepublisherNode(Node):
 
         try:
             rectified, rectified_info = self._rectifier.rectify(frame, info)
-            rectified_msg = self._bridge.cv2_to_imgmsg(rectified, encoding=self._encoding)
-        except (cv2.error, CvBridgeError, ValueError) as exc:
+            rectified_msg = bgr8_to_image(rectified)
+        except (cv2.error, ValueError, TypeError) as exc:
             self.get_logger().warning(f'Skipping rectification: {exc}', throttle_duration_sec=5.0)
             return
 
@@ -223,7 +223,15 @@ class CompressedImageRepublisherNode(Node):
     def _update_delay_stats(self, compressed_msg: CompressedImage) -> None:
         """Update and periodically log delay statistics."""
         now = self.get_clock().now()
-        timestamp = rclpy.time.Time.from_msg(compressed_msg.header.stamp)
+        try:
+            timestamp = rclpy.time.Time.from_msg(compressed_msg.header.stamp)
+        except ValueError as exc:
+            self.get_logger().warning(
+                f'Skipping delay sample for invalid timestamp: {exc}', throttle_duration_sec=5.0,
+            )
+            with self._latest_msg_lock:
+                self._published_count += 1
+            return
         delay = (now - timestamp).nanoseconds / 1e9
 
         alpha = max(0.0, min(1.0, self._delay_ema_alpha))
@@ -254,17 +262,14 @@ class CompressedImageRepublisherNode(Node):
     def _publish_compressed_msg(self, compressed_msg: CompressedImage) -> bool:
         """Decode and republish one compressed image."""
         try:
-            frame = self._bridge.compressed_imgmsg_to_cv2(
-                compressed_msg,
-                desired_encoding=self._encoding,
-            )
-            raw_msg = self._bridge.cv2_to_imgmsg(frame, encoding=self._encoding)
+            frame = image_to_bgr8(compressed_msg)
+            raw_msg = bgr8_to_image(frame)
         except Exception as exc:  # noqa: B902
             self.get_logger().warning(
                 f'CompressedImageRepublisherNode: decode failed: {exc}',
                 throttle_duration_sec=5.0,
             )
-            return
+            return False
 
         raw_msg.header = compressed_msg.header
         self._raw_pub.publish(raw_msg)

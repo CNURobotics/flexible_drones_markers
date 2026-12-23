@@ -7,7 +7,7 @@ TF frame, spawns marker scenes in Gazebo, and records runs for replay.
 
 Follow the [workspace installation guide](../README.md#install-from-source)
 to install dependencies and build both packages. The marker build includes
-the camera package used by the combined bringup.
+the camera package used by the combined bringup and both detectors for image conversion.
 [Camera package guide](../flexible_drones_camera/README.md) · [Example detector parameters](config/markers.yaml)
 
 ## Nodes
@@ -23,6 +23,10 @@ publishes the detected marker ID and its pose in the requested TF frame.
 | `camera/camera_info` | `sensor_msgs/CameraInfo` | subscribe |
 | `marker/id` | `std_msgs/String` | publish |
 | `marker/pose` | `geometry_msgs/PoseStamped` | publish |
+
+Both built-in detectors accept raw `bgr8`, `rgb8` and `mono8` images or
+compressed JPEG and PNG images. Convert other raw encodings upstream.
+ArUco accepts flat and column-shaped marker ID arrays from OpenCV 4 and 5.
 
 Key parameters:
 
@@ -167,6 +171,17 @@ ros2 launch flexible_drones_markers bringup_markers.launch.py \
 | `dist_coeffs` | `[0,0,0,0,0]` | Distortion coefficients |
 
 ### AprilTag Detector Parameters
+
+For combined camera and detector bringup, set the encoded side length to match
+the physical tag. This example uses the 0.186 m tag from the sample scene.
+
+```bash
+ros2 launch flexible_drones_markers bringup_markers.launch.py \
+  detector_type:=apriltag family:=tag36h11 tag_size:=0.186
+```
+
+The default detector remains ArUco. Its size parameter is `marker_length` in metres.
+
 
 | Parameter | Default | Description |
 |---|---|---|

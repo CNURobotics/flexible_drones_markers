@@ -9,6 +9,17 @@ On a workstation connected to the main network,
 them as raw ROS 2 images for tools such as RViz and the camera calibrator. The
 camera node also supports OpenCV-compatible capture devices.
 
+## Image conversion
+
+The camera and republisher use NumPy and OpenCV directly. Both publish raw
+images as `bgr8` and reject other output encodings at startup. The republisher
+decodes JPEG and PNG to BGR before optional rectification. Compressed depth
+images are unsupported.
+
+These paths no longer load `cv_bridge`. Use compatible builds of NumPy and
+OpenCV in the Python environment running the nodes. The conversion tests
+pass with NumPy 1.26 and OpenCV 4.6, and with NumPy 2.5 and OpenCV 5.0.
+
 ## Build
 
 Follow the [workspace installation guide](../README.md#install-from-source) for
@@ -36,7 +47,6 @@ python3 -c 'from picamera2 import Picamera2'
 
 For the lab's Pi 5 running Ubuntu 24.04, verify that Picamera2 can import
 and enumerate the sensor in the camera node's Python environment.
-[ArduCam debugging guide](docs/arducam-debugging.md)
 
 The node uses OpenCV `VideoCapture` when Picamera2 is unavailable. An example
 parameter file is included. [camera.yaml](config/camera.yaml)
@@ -82,7 +92,7 @@ The table lists common launch arguments and node parameters.
 | `gate_topic` | `sensor_gate` | Bool topic relative to `camera_namespace` |
 | `gate_initially_open` | `true` | Gate state at startup |
 | `camera_index` | `0` | Camera index for Picamera2 or the OpenCV fallback |
-| `encoding` | `bgr8` | ROS image encoding |
+| `encoding` | `bgr8` | Only `bgr8` is supported |
 | `publish_compressed` | `true` | Append `/compressed` and publish compressed images |
 | `compressed_format` | `jpg` | Compressed image format |
 | `jpeg_quality` | `80` | JPEG quality, 1 to 100 |
@@ -110,7 +120,7 @@ The republisher currently uses the CPU for both image decoding and rectification
 |---|---|---|
 | `compressed_topic` | `camera/image_raw/compressed` | Compressed image input topic |
 | `raw_topic` | `camera/image_raw` | Decoded image output topic |
-| `encoding` | `bgr8` | ROS image encoding for decoded and rectified output |
+| `encoding` | `bgr8` | Decoded and rectified output supports only `bgr8` |
 | `input_reliability` | `best_effort` | QoS reliability for compressed images and input `CameraInfo` |
 | `output_reliability` | `best_effort` | QoS reliability for decoded images and the rectified image and `CameraInfo` outputs |
 | `qos_depth` | `1` | Queue depth for compressed image input and all outputs. Input `CameraInfo` uses depth 32 |
@@ -333,5 +343,5 @@ different topic.
 
 ## Camera troubleshooting
 
-For intermittent ArduCam detection after a battery-powered start see
-[ArduCam Debugging Guide](docs/arducam-debugging.md)
+If the Raspberry Pi doesn't detect the ArduCam after starting on battery power,
+try rebooting the Pi with the battery connected (`sudo reboot`).

@@ -15,11 +15,13 @@
 
 """Tests for marker detector camera calibration handling."""
 
+from unittest.mock import Mock, patch
+
 import numpy as np
 import pytest
 from rclpy.context import Context
 from rclpy.parameter import Parameter
-from sensor_msgs.msg import CameraInfo
+from sensor_msgs.msg import CameraInfo, Image
 
 from flexible_drones_markers.detection.aruco_detector import ArucoDetector
 from flexible_drones_markers.detection.marker_detector_node import (
@@ -209,3 +211,40 @@ def test_apriltag_uses_camera_info_calibration():
     detector.update_camera_info(_camera_info())
 
     np.testing.assert_allclose(detector._camera_matrix, np.array(_camera_info().k).reshape(3, 3))
+
+
+@pytest.mark.parametrize('ids', [[42, 7], [[42], [7]]])
+def test_aruco_accepts_flat_and_column_ids(ids):
+    detector = ArucoDetector()
+    detector.setup(_Logger(), {})
+    detector._detector = Mock()
+    square = np.array([[4, 4], [12, 4], [12, 12], [4, 12]], dtype=np.float32)
+    detector._detector.detectMarkers.return_value = (
+        [square, square + 14], np.asarray(ids, dtype=np.int32), []
+    )
+    image = Image(height=32, width=32, encoding='bgr8', step=96, data=bytes(32 * 96))
+    assert [marker_id for marker_id, _ in detector.detect(image)] == ['42', '7']
+
+
+@pytest.mark.parametrize('backend', ['aruco', 'apriltag'])
+def test_detector_recovers_after_conversion_error(backend):
+    if backend == 'apriltag':
+        pytest.importorskip('dt_apriltags')
+        from flexible_drones_markers.detection.apriltag_detector import AprilTagDetector
+
+        detector = AprilTagDetector()
+        detect = Mock(return_value=[])
+        detector._detector = Mock(detect=detect)
+    else:
+        detector = ArucoDetector()
+        detect = Mock(return_value=([], None, []))
+        detector._detector = Mock(detectMarkers=detect)
+    detector._logger = _Logger()
+    detector.update_camera_info(_camera_info())
+    image = Image(height=24, width=32, encoding='mono8', step=32, data=bytes(24 * 32))
+    with patch(f'{detector.__module__}.image_to_bgr8', side_effect=RuntimeError('decode error')):
+        assert detector.detect(image) == []
+    assert 'decode error' in detector._logger.messages[-1]
+    detect.assert_not_called()
+    assert detector.detect(image) == []
+    detect.assert_called_once()

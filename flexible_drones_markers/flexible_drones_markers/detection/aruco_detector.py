@@ -22,8 +22,8 @@ from typing import Optional
 import cv2
 import numpy as np
 
-from cv_bridge import CvBridge
 
+from flexible_drones_camera.image_conversion import image_to_bgr8
 from geometry_msgs.msg import PoseStamped
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 
@@ -86,7 +86,6 @@ class ArucoDetector(MarkerDetectorBase):
     def __init__(self):
         """Initialize ArUco detector (configuration applied in setup())."""
         super().__init__()
-        self._bridge = CvBridge()
         self._aruco_dict = None
         self._detector_params = None
         self._detector = None
@@ -156,15 +155,10 @@ class ArucoDetector(MarkerDetectorBase):
                 empty list if none detected.
         """
         try:
-            if isinstance(image_msg, CompressedImage):
-                frame = self._bridge.compressed_imgmsg_to_cv2(
-                    image_msg, desired_encoding='bgr8'
-                )
-            else:
-                frame = self._bridge.imgmsg_to_cv2(image_msg, desired_encoding='bgr8')
+            frame = image_to_bgr8(image_msg)
         except Exception as exc:  # noqa: B902
             if self._logger:
-                self._logger.warning(f'ArucoDetector: cv_bridge error: {exc}')
+                self._logger.warning(f'ArucoDetector: image conversion error: {exc}')
             return []
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -179,6 +173,8 @@ class ArucoDetector(MarkerDetectorBase):
         if ids is None or len(ids) == 0:
             return []
 
+        # OpenCV returns either a column vector or a flat array.
+        ids = np.asarray(ids).reshape(-1)
         h, w = gray.shape
         if self._camera_matrix is None:
             self._camera_matrix = self._estimate_camera_matrix(h, w)
@@ -201,7 +197,7 @@ class ArucoDetector(MarkerDetectorBase):
             if not success:
                 continue
 
-            marker_id = str(int(ids[i][0]))
+            marker_id = str(int(ids[i]))
             pose = _rvec_tvec_to_pose_stamped(rvec.flatten(), tvec.flatten())
             pose.header.stamp = image_msg.header.stamp
             pose.header.frame_id = image_msg.header.frame_id

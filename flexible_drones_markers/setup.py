@@ -21,8 +21,9 @@ from setuptools import find_packages, setup
 package_name = 'flexible_drones_markers'
 
 setup(
+    extras_require={'test': ['pytest']},
     name=package_name,
-    version='0.0.1',
+    version='0.0.2',
     packages=find_packages(exclude=['test']),
     data_files=[
         ('share/ament_index/resource_index/packages', [f'resource/{package_name}']),
@@ -39,7 +40,6 @@ setup(
     url='https://github.com/CNURobotics/flexible_drones_markers',
     description='Marker detection, simulation, and recording for Flexible Drones.',
     license='Apache-2.0',
-    tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'marker_detector_node = flexible_drones_markers.detection.marker_detector_node:main',

@@ -23,8 +23,8 @@ import cv2
 import numpy as np
 from dt_apriltags import Detector as _AprilTagDetector
 
-from cv_bridge import CvBridge
 
+from flexible_drones_camera.image_conversion import image_to_bgr8
 from geometry_msgs.msg import PoseStamped
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 
@@ -52,7 +52,6 @@ class AprilTagDetector(MarkerDetectorBase):
     def __init__(self):
         """Initialize AprilTag detector (configuration applied in setup())."""
         super().__init__()
-        self._bridge = CvBridge()
         self._detector = None
         self._tag_size = 0.25
         self._camera_matrix: Optional[np.ndarray] = None
@@ -134,15 +133,10 @@ class AprilTagDetector(MarkerDetectorBase):
                   empty list if none detected.
         """
         try:
-            if isinstance(image_msg, CompressedImage):
-                frame = self._bridge.compressed_imgmsg_to_cv2(
-                    image_msg, desired_encoding='bgr8'
-                )
-            else:
-                frame = self._bridge.imgmsg_to_cv2(image_msg, desired_encoding='bgr8')
+            frame = image_to_bgr8(image_msg)
         except Exception as exc:  # noqa: B902
             if self._logger:
-                self._logger.warning(f'AprilTagDetector: cv_bridge error: {exc}')
+                self._logger.warning(f'AprilTagDetector: image conversion error: {exc}')
             return []
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)

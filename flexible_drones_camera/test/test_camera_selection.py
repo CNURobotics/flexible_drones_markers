@@ -22,7 +22,6 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pytest
 from builtin_interfaces.msg import Time
-from cv_bridge import CvBridge
 from sensor_msgs.msg import CameraInfo
 
 from flexible_drones_camera.pi_camera_node import PiCameraNode
@@ -85,7 +84,6 @@ def test_camera_info_matches_actual_frame_resolution():
         _uncalibrated_camera_info=None,
         _camera_info_lock=Lock(),
         _publish_compressed=False,
-        _bridge=CvBridge(),
         _encoding='bgr8',
         _frame_id='camera_optical_frame',
         _image_pub=Mock(),

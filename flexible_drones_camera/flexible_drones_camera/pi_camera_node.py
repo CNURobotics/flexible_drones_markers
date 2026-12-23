@@ -51,7 +51,7 @@ camera_index : int
     Camera index for Picamera2 or the OpenCV VideoCapture fallback.
     (default: 0)
 encoding : str
-    ROS image encoding passed to cv_bridge.  (default: 'bgr8')
+    ROS output encoding. Only bgr8 is supported.  (default: 'bgr8')
 publish_compressed : bool
     Publish sensor_msgs/CompressedImage when True, sensor_msgs/Image when False.
     (default: True)
@@ -81,6 +81,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 import cv2
+from flexible_drones_camera.image_conversion import bgr8_to_image, require_bgr8
 import numpy as np
 import yaml
 
@@ -88,7 +89,6 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
 
-from cv_bridge import CvBridge
 
 from builtin_interfaces.msg import Time
 from geometry_msgs.msg import TransformStamped
@@ -172,6 +172,7 @@ class PiCameraNode(Node):
         self._gate_initially_open = bool(self.get_parameter('gate_initially_open').value)
         camera_index = int(self.get_parameter('camera_index').value)
         self._encoding = self.get_parameter('encoding').value
+        require_bgr8(self._encoding)
         self._publish_compressed = bool(self.get_parameter('publish_compressed').value)
         self._compressed_format = self.get_parameter('compressed_format').value
         self._jpeg_quality = int(self.get_parameter('jpeg_quality').value)
@@ -189,7 +190,6 @@ class PiCameraNode(Node):
             durability=QoSDurabilityPolicy.VOLATILE,
         )
 
-        self._bridge = CvBridge()
         self._camera_info_lock = threading.Lock()
         self._gate_lock = threading.Lock()
         self._gate_open = self._gate_initially_open
@@ -499,7 +499,7 @@ class PiCameraNode(Node):
             if img_msg is None:
                 return False
         else:
-            img_msg = self._bridge.cv2_to_imgmsg(frame, encoding=self._encoding)
+            img_msg = bgr8_to_image(frame)
         img_msg.header.stamp = timestamp
         img_msg.header.frame_id = self._frame_id
 

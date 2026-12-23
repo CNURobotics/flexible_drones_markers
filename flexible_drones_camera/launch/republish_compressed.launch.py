@@ -60,7 +60,7 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 'encoding',
                 default_value='bgr8',
-                description='Raw image encoding to publish.',
+                description='Output encoding (only bgr8 is supported).',
             ),
             DeclareLaunchArgument(
                 'input_reliability',

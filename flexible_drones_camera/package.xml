@@ -3,7 +3,7 @@
             schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>flexible_drones_camera</name>
-  <version>0.0.1</version>
+  <version>0.0.2</version>
   <description>Raspberry Pi camera interface and compressed image republisher for Flexible Drones.</description>
 
   <maintainer email="robotics@cnu.edu">David Conner</maintainer>
@@ -21,7 +21,6 @@
   <depend>sensor_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>tf2_ros</depend>
-  <depend>cv_bridge</depend>
   <depend>launch</depend>
   <depend>launch_ros</depend>
 
