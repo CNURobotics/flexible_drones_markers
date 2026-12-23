@@ -68,6 +68,10 @@ Install optional components separately for the workflows that use them.
   requires additional Flexible Drones source repositories and FlexBE. Add
   them to the demo workspace before running rosdep there.
 
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for development, testing, and pull requests.
+
 ## License
 
 Copyright 2026 Christopher Newport University, Capable Humanitarian Robotics
